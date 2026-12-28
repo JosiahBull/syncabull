@@ -413,7 +413,7 @@ impl WebServer {
 
         {
             let mut writer = server.state.write().await;
-            let mut user = writer.users.get_mut(&user_id).unwrap();
+            let user = writer.users.get_mut(&user_id).unwrap();
             user.prev_token = user.next_token.clone();
             user.next_token = res.nextPageToken;
 

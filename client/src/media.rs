@@ -26,7 +26,7 @@ pub(crate) async fn register(
     agent: &Client,
 ) -> Result<(Id, Passcode), Box<dyn std::error::Error>> {
     let url = format!("{}/register", config.webserver_address);
-    trace!("registering with server at address: {}", &url);
+    trace!("registering with server at address: {}", url);
     let res = agent
         .get(&url)
         .header("x-psk", &config.preshared_key)
@@ -36,8 +36,7 @@ pub(crate) async fn register(
     trace!("got registration response");
 
     if !res.status().is_success() {
-        return Err(Box::new(std::io::Error::new(
-            std::io::ErrorKind::Other,
+        return Err(Box::new(std::io::Error::other(
             "unable to register with api",
         )));
     }
@@ -58,7 +57,7 @@ pub(crate) async fn get_auth_url(
 ) -> Result<String, Box<dyn std::error::Error>> {
     let url = format!("{}/auth_url", config.webserver_address);
 
-    trace!("getting auth url from {}", &url);
+    trace!("getting auth url from {}", url);
 
     let res = agent
         .get(&url)
@@ -74,10 +73,7 @@ pub(crate) async fn get_auth_url(
     if !res.status().is_success() {
         error!("unable to get auth url from api: {}", res.status());
         error!("body: {}", res.text().await?);
-        return Err(Box::new(std::io::Error::new(
-            std::io::ErrorKind::Other,
-            "unable to get auth url",
-        )));
+        return Err(Box::new(std::io::Error::other("unable to get auth url")));
     }
 
     trace!("parsing auth url response");
@@ -92,7 +88,7 @@ pub(crate) async fn await_user_authentication(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let url = format!("{}/is_logged_in", config.webserver_address);
 
-    trace!("awaiting user authentication, from url {}", &url);
+    trace!("awaiting user authentication, from url {}", url);
 
     let res = agent
         .get(&url)
@@ -108,8 +104,7 @@ pub(crate) async fn await_user_authentication(
     if !res.status().is_success() {
         error!("unable to get auth url: {}", res.status());
         error!("body: {}", res.text().await?);
-        return Err(Box::new(std::io::Error::new(
-            std::io::ErrorKind::Other,
+        return Err(Box::new(std::io::Error::other(
             "unable to await user authentication",
         )));
     }
@@ -148,10 +143,7 @@ pub(crate) async fn get_media_items(
         error!("unable to download media item: {}", res.status());
         error!("body: {}", res.text().await?);
 
-        return Err(Box::new(std::io::Error::new(
-            std::io::ErrorKind::Other,
-            "unable to get media items",
-        )));
+        return Err(Box::new(std::io::Error::other("unable to get media items")));
     }
 
     trace!("parsing media items");
@@ -211,10 +203,10 @@ pub(crate) async fn download_item(
         _ => "d",
     };
 
-    let url = format!("{}={}", &item.baseUrl, param);
+    let url = format!("{}={}", item.baseUrl, param);
 
     trace!("downloading item: {} with param: {}", item.id, param);
-    trace!("url: {}", &url);
+    trace!("url: {}", url);
 
     let res = agent.get(&url).send().await?;
 
@@ -223,10 +215,7 @@ pub(crate) async fn download_item(
         error!("unable to download media item: {}", res.status());
         error!("body: {}", res.text().await?);
 
-        return Err(Box::new(std::io::Error::new(
-            std::io::ErrorKind::Other,
-            "unable to download item",
-        )));
+        return Err(Box::new(std::io::Error::other("unable to download item")));
     }
 
     // if config.temp_path doesn't exist - create it
@@ -239,15 +228,15 @@ pub(crate) async fn download_item(
         .prefix("google_photos")
         .tempdir_in(&config.temp_path)?;
     let dest = {
-        let fname = tmp_dir.path().join(&file_name);
+        let fname = tmp_dir.path().join(file_name);
         trace!("will be located under: '{:?}'", fname);
         File::create(fname).await?
     };
 
     trace!(
         "writing to temp dir {:?} with final dest {:?}",
-        &tmp_dir,
-        &dest
+        tmp_dir,
+        dest
     );
 
     let length = res.content_length();
@@ -262,9 +251,7 @@ pub(crate) async fn download_item(
         }
     };
 
-    let reader = res
-        .bytes_stream()
-        .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e));
+    let reader = res.bytes_stream().map_err(std::io::Error::other);
     let reader = StreamReader::new(reader);
 
     tokio::time::timeout(Duration::from_secs(timeout), download(config, reader, dest)).await??;
@@ -273,21 +260,21 @@ pub(crate) async fn download_item(
 
     // if dest does not exist, create it
     if !config.store_path.exists() {
-        trace!("creating store path: {:?}", &config.store_path);
+        trace!("creating store path: {:?}", config.store_path);
         std::fs::create_dir_all(&config.store_path)?;
     }
 
     // Attempt to move the file, fallback to copying if it fails
     if let Err(e) = std::fs::rename(
-        tmp_dir.path().join(&file_name),
-        config.store_path.join(&file_name),
+        tmp_dir.path().join(file_name),
+        config.store_path.join(file_name),
     ) {
         error!("unable to rename file: {}", e);
         std::fs::copy(
-            tmp_dir.path().join(&file_name),
-            config.store_path.join(&file_name),
+            tmp_dir.path().join(file_name),
+            config.store_path.join(file_name),
         )?;
-        std::fs::remove_file(tmp_dir.path().join(&file_name))?;
+        std::fs::remove_file(tmp_dir.path().join(file_name))?;
     }
 
     trace!("removing temp dir");
