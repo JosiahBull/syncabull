@@ -103,7 +103,7 @@ pub async fn load_new_items(
                     let db_conn = connection.clone();
                     let db_item = item.clone();
                     let res = tokio::task::spawn_blocking(move || {
-                        database::save_media_item(&mut *db_conn.blocking_lock(), &db_item)
+                        database::save_media_item(&mut db_conn.blocking_lock(), &db_item)
                     });
 
                     match res.await {
@@ -178,7 +178,7 @@ pub async fn download_items(
 
                         let db_conn = connection.clone();
                         let res = tokio::task::spawn_blocking(move || {
-                            database::save_media_item(&mut *db_conn.blocking_lock(), &item)
+                            database::save_media_item(&mut db_conn.blocking_lock(), &item)
                         });
 
                         match res.await {
