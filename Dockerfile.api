@@ -19,7 +19,7 @@ COPY . .
 RUN cargo +nightly build -Z build-std=std,panic_abort --target x86_64-unknown-linux-gnu --profile production --bin syncabull_api
 
 # We do not need the Rust toolchain to run the binary!
-FROM debian:buster-slim AS runtime
+FROM debian:trixie-slim AS runtime
 RUN apt-get update && apt-get install -y openssl ca-certificates
 WORKDIR /app
 
